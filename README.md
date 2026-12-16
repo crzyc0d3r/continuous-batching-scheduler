@@ -6,6 +6,8 @@ then inspect exactly which request is preempted and how much context it must
 recompute. The model needs Python 3.10+ and the standard library; no API key,
 model download, GPU, or third-party dependency is required.
 
+Start with [the comparison and trace commands](#run) or [supply a workload](#use-your-own-workload).
+
 ## What this demonstrates
 
 Every iteration first schedules the oldest running requests, then admits
@@ -109,22 +111,7 @@ locally more than once). With no prefix reuse, their difference is the sum of
 | `requirements.txt` | Standard-library-only dependency declaration. |
 | `.gitignore` | Excludes caches, environment secrets, and generated trace/log artifacts. |
 
-```mermaid
-flowchart TD
-    A[Request specs and arrival ticks] --> W[Waiting queue]
-    W --> S[One iteration scheduler]
-    R[Running list in FCFS order] --> S
-    S --> B[Target minus computed within shared token budget]
-    B --> K[Reserve only newly needed KV pages]
-    K -->|Fits| E[Compute synthetic causal states and sample token]
-    K -->|Pool exhausted| P[Preempt newest running request]
-    P --> F[Release pages and reset computed to zero]
-    F -->|Preserve sampled outputs| W
-    E -->|Needs another token| R
-    E -->|Output limit reached| D[Complete and release pages]
-    E --> T[Step trace and replay metrics]
-    P --> T
-```
+![Continuous Batching Scheduler · Architecture and data flow](docs/architecture.svg)
 
 ## Use your own workload
 
