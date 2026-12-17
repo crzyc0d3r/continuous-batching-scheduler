@@ -12,11 +12,13 @@ Start with [the comparison and trace commands](#run) or [supply a workload](#use
 
 Every iteration first schedules the oldest running requests, then admits
 waiting requests with the remaining token budget and sequence slots. Both
-prompt processing and generation use the same calculation:
+prompt processing and generation use the same calculation. A prompt of
+length $`P`$ with $`S`$ sampled outputs has $`P+S`$ known tokens. If the model
+has already computed $`C`$ positions and the step has $`B`$ tokens of budget
+left, it computes this many positions next.
 
-```text
-tokens_to_compute = min(target_tokens - computed_tokens, remaining_step_budget)
-target_tokens = prompt_length + number_of_already_sampled_outputs
+```math
+N_{\mathrm{next}}=\min(P+S-C,B)
 ```
 
 A prompt larger than the budget is naturally split into chunks. After the
@@ -26,8 +28,8 @@ returned without computing its KV, just as a generation limit can end a request
 without another forward pass.
 
 The scheduler reserves pages **before execution**, only for the positions
-scheduled so far. It never reserves `prompt + maximum_output` capacity at
-admission. If a running request cannot grow its allocation, the **last request
+scheduled so far. For an output limit of $`M`$ tokens, admission does not reserve all
+$`P+M`$ positions in advance. If a running request cannot grow its allocation, the **last request
 in the running list** loses its pages, resets its computed count to zero, and
 returns to the front of the waiting queue. Already sampled outputs are retained
 and their KV is reconstructed during replay. Replayed context is not delivered
@@ -94,7 +96,7 @@ tokens: four replayed prompt tokens and the previously sampled output token.
 Only then does it emit its second output. The metrics distinguish
 `computed_tokens` (all executed work) from `replay_tokens` (positions computed
 locally more than once). With no prefix reuse, their difference is the sum of
-`prompt_length + output_limit - 1` across completed requests.
+$`P+M-1`$ across completed requests.
 
 ## Code map
 
